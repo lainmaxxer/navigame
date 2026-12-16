@@ -1,3 +1,2 @@
 # navigame
-
-<img width="1920" height="1080" alt="wp7154335" src="https://github.com/user-attachments/assets/d48b47f6-caa8-4795-afb2-f0418d34bfcd" />
+<img width="1080" height="1080" alt="wp7154335a" src="https://github.com/user-attachments/assets/515edf78-76b9-4bfb-bc12-edc6eacd4a2c" />
