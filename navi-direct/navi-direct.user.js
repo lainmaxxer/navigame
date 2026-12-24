@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         navi!direct
 // @namespace    https://github.com/lainmaxxer/navigame
-// @version      1.0.0
-// @description  Adds a navi!direct button next to osu!direct on beatmap pages, to open the beatmap in navi
+// @version      1.1.0
+// @description  Adds a navi!direct button next to osu!direct on beatmap pages, to open the beatmap in navi, and as a default download type in the site options
 // @author       lainmaxxer (based on nekiosu!direct by brandwagen)
 // @match        https://osu.ppy.sh/*
 // @grant        none
@@ -54,7 +54,69 @@
         return btn;
     }
 
+    // "default beatmap download type" (osu! account settings): navi!direct as a fourth choice. osu! does not know it, so
+    // the choice is kept in this browser and the account's own setting is left as it was. While it is on, the download
+    // button of a beatmap card opens the set in navi.
+    const PREF_KEY = "navi-direct.default-download";
+
+    const prefersNavi = () => localStorage.getItem(PREF_KEY) === "1";
+
+    function injectOption() {
+        const form = document.querySelector('form[data-field="user_profile_customization[beatmapset_download]"]');
+        if (!form) return;
+
+        let option = form.querySelector("." + ID + "-option");
+        if (!option) {
+            const template = [...form.querySelectorAll("label.account-edit-entry__checkbox")].pop();
+            if (!template) return;
+
+            option = template.cloneNode(true);
+            option.classList.add(ID + "-option");
+            option.querySelector(".account-edit-entry__checkbox-status")?.remove();
+            option.querySelector(".account-edit-entry__checkbox-label").textContent = "open in navi!direct";
+
+            const input = option.querySelector('input[type="radio"]');
+            input.value = SCHEME;
+            input.checked = false;
+            input.removeAttribute("checked");
+            // osu! saves the form from events it catches on the whole page: ours must not reach it.
+            input.addEventListener("input", (e) => e.stopPropagation());
+            input.addEventListener("change", (e) => {
+                e.stopPropagation();
+                localStorage.setItem(PREF_KEY, "1");
+            });
+            form.addEventListener("change", (e) => {
+                if (e.target !== input) localStorage.removeItem(PREF_KEY);
+            });
+            form.append(option);
+        }
+
+        // The radios share a name, so checking ours clears osu!'s; the page may have been restored with theirs checked.
+        const input = option.querySelector("input");
+        if (prefersNavi() && !input.checked) input.checked = true;
+    }
+
+    function cardSet(button) {
+        const href = button.getAttribute("href") || "";
+        const own = href.match(/\/beatmapsets\/(\d+)\/download/) || href.match(/^osu:\/\/s\/(\d+)/);
+        return own ? own[1] : null;
+    }
+
+    // Caught before the page's own handlers, and without rewriting the link: the page redraws its cards at will.
+    window.addEventListener("click", (e) => {
+        if (e.button !== 0 || !prefersNavi()) return;
+        const button = e.target.closest?.("a.beatmapset-panel__menu-item");
+        if (!button || !button.querySelector(".fa-file-download")) return;
+        const set = cardSet(button);
+        if (!set) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        location.href = `${SCHEME}://s/${set}`;
+    }, true);
+
     function inject() {
+        injectOption();
+
         const link = getLink();
         const anchor = findAnchor();
         if (!link || !anchor) return;
